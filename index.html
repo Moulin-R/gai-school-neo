@@ -464,13 +464,13 @@
 
           <!-- CTA button -->
           <div class="flex justify-center">
-            <a href="https://my-ai-check.netlify.app/" target="_blank" rel="noopener noreferrer"
+            <button onclick="openQuiz()"
                class="literacy-btn group inline-flex items-center gap-3 px-8 py-4 md:px-10 md:py-5 rounded-full font-bold text-base md:text-lg text-white">
               <span class="shimmer-layer animate-shimmer"></span>
               <svg class="w-5 h-5 md:w-6 md:h-6 relative z-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
               <span class="relative z-10">無料で診断をはじめる</span>
               <svg class="w-5 h-5 relative z-10 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-            </a>
+            </button>
           </div>
 
           <!-- Sub note -->
@@ -664,6 +664,210 @@
     });
     console.warn('AOS library failed to load — fallback applied.');
   }
+</script>
+
+<!-- ===== AI Literacy Quiz Modal ===== -->
+<div id="quiz-modal" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.7); backdrop-filter:blur(6px); overflow-y:auto;">
+  <div style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px;">
+    <div id="quiz-box" style="background:#fff; border-radius:24px; max-width:640px; width:100%; padding:40px 32px; position:relative; box-shadow:0 24px 80px rgba(0,0,0,0.4);">
+
+      <!-- Close button -->
+      <button onclick="closeQuiz()" style="position:absolute; top:16px; right:16px; background:none; border:none; cursor:pointer; color:#9ca3af; font-size:24px; line-height:1;">✕</button>
+
+      <!-- Progress -->
+      <div id="quiz-progress-label" style="color:#b8952a; font-size:13px; font-weight:700; letter-spacing:0.08em; margin-bottom:6px;"></div>
+      <div style="background:#f0ebe0; border-radius:99px; height:4px; margin-bottom:28px; overflow:hidden;">
+        <div id="quiz-progress-bar" style="height:4px; background:linear-gradient(to right,#b8952a,#d4af5a); border-radius:99px; transition:width 0.4s;"></div>
+      </div>
+
+      <!-- Question -->
+      <div id="quiz-question" style="font-size:18px; font-weight:700; color:#1e3a5f; margin-bottom:24px; line-height:1.6;"></div>
+
+      <!-- Options -->
+      <div id="quiz-options" style="display:flex; flex-direction:column; gap:12px; margin-bottom:28px;"></div>
+
+      <!-- Buttons -->
+      <div style="display:flex; gap:12px; justify-content:flex-end;">
+        <button id="quiz-back-btn" onclick="quizBack()" style="padding:14px 28px; border-radius:99px; border:2px solid #1e3a5f; background:#fff; color:#1e3a5f; font-weight:700; cursor:pointer; font-size:15px; display:none;">戻る</button>
+        <button id="quiz-next-btn" onclick="quizNext()" disabled style="padding:14px 36px; border-radius:99px; border:none; background:#9ca3af; color:#fff; font-weight:700; cursor:not-allowed; font-size:15px; transition:background 0.3s;">次へ</button>
+      </div>
+
+      <!-- Result -->
+      <div id="quiz-result" style="display:none; text-align:center;">
+        <div id="result-badge" style="display:inline-block; padding:6px 20px; border-radius:99px; font-size:12px; font-weight:700; letter-spacing:0.1em; margin-bottom:16px; background:#f0ebe0; color:#b8952a;">診断結果</div>
+        <div id="result-type" style="font-size:22px; font-weight:900; color:#1e3a5f; margin-bottom:12px;"></div>
+        <div id="result-desc" style="font-size:15px; color:#4b5563; line-height:1.8; margin-bottom:28px;"></div>
+        <a href="https://lin.ee/uUFvPFe" target="_blank" rel="noopener noreferrer"
+           style="display:inline-flex; align-items:center; gap:8px; padding:14px 32px; border-radius:99px; background:linear-gradient(135deg,#1e3a5f,#2d5a8e); color:#fff; font-weight:700; font-size:15px; text-decoration:none;">
+          LINEで詳しく相談する →
+        </a>
+        <p style="margin-top:16px; font-size:12px; color:#9ca3af;">登録不要・完全無料</p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== Quiz Data =====
+const quizData = [
+  {
+    q: "ChatGTやGeminiなどの生成AIを使ったことがありますか？",
+    opts: ["名前は聞いたことがあるが、使ったことはない","1〜2回試してみたことがある","ときどき調べものなどで使っている","毎日のように使っている"]
+  },
+  {
+    q: "AIに質問するときの「プロンプト(指示文)」について、どのくらいご存じですか？",
+    opts: ["プロンプトという言葉を初めて聞いた","なんとなく聞いたことはある","簡単な指示文なら自分で書ける","目的に合わせて工夫して書ける"]
+  },
+  {
+    q: "お仕事や日常で、AIをどのくらい活用していますか？",
+    opts: ["活用したことはない","メールや文章のたたき台に少し使う","資料作成やアイデア出しに活用している","業務フローの一部として組み込んでいる"]
+  },
+  {
+    q: "Claude CodeやOpenAI Codexなどの「AIでコードを書くツール」について、あなたの現在地は？",
+    opts: ["聞いたことがない","見たことはあるが、自分では使っていない","試したことがある","目的に合わせて使い分けている"]
+  },
+  {
+    q: "AIの情報や最新ニュースに、どのくらい触れていますか？",
+    opts: ["ほとんど触れていない","テレビやSNSでたまに見る程度","気になる情報は意識的にチェックする","毎日のように情報収集をしている"]
+  },
+  {
+    q: "AIで作ったものを、お客様や周りの方に共有したことはありますか？",
+    opts: ["ない","AIで作ったとは伝えずに使ったことはある","AIを使ったと伝えて共有したことがある","AIを活かしたサービスや発信をしている"]
+  },
+  {
+    q: "AIを使うときに、注意すべき点(著作権・情報の正確さなど)について、どう感じていますか？",
+    opts: ["考えたことがなかった","なんとなく不安はあるが詳しくはわからない","気をつけるポイントを意識して使っている","他の人にも注意点を説明できる"]
+  },
+  {
+    q: "これからのAIとの関わり方について、どんな気持ちですか？",
+    opts: ["正直、まだ少し不安がある","興味はあるが、何から始めればいいかわからない","もっと学んで、活用の幅を広げたい","学んだことを誰かに伝えたり広めたりしたい"]
+  }
+];
+
+const results = [
+  {
+    type: "🌱 AIビギナータイプ",
+    desc: "AIはまだこれから！でも、興味を持ってここまで来たあなたはすでに一歩先にいます。NEOでは初めての方が安心して学べる環境をご用意しています。まずは一緒に基礎から始めましょう。"
+  },
+  {
+    type: "🔍 AI探索タイプ",
+    desc: "AIに触れ始めた段階です。「なんとなく使っている」から「目的を持って使える」へ。NEOのレッスンでプロンプトの書き方や活用法を体系的に学ぶと、一気に世界が広がります！"
+  },
+  {
+    type: "⚡ AI活用タイプ",
+    desc: "すでにAIを日常やお仕事に取り入れているあなた。次のステップは「もっと深く・広く」活用すること。NEOでは実践的なスキルアップと、最新情報のキャッチアップをサポートします。"
+  },
+  {
+    type: "🚀 AIリーダータイプ",
+    desc: "AI活用の最前線にいるあなた！周りへの発信や教える立場としての活躍が期待できます。NEOでは生成AIパスポート資格（GUGA認定）の取得や、ビジネス展開のサポートも行っています。"
+  }
+];
+
+let currentQ = 0;
+let answers = [];
+let selected = null;
+
+function openQuiz() {
+  currentQ = 0; answers = []; selected = null;
+  document.getElementById('quiz-modal').style.display = 'block';
+  document.body.style.overflow = 'hidden';
+  renderQuestion();
+}
+function closeQuiz() {
+  document.getElementById('quiz-modal').style.display = 'none';
+  document.body.style.overflow = '';
+  document.getElementById('quiz-result').style.display = 'none';
+  document.getElementById('quiz-progress-label').style.display = '';
+  document.querySelector('#quiz-box > div[style*="background:#f0ebe0"]') && null;
+}
+
+function renderQuestion() {
+  selected = null;
+  const data = quizData[currentQ];
+  const total = quizData.length;
+  const pct = Math.round(((currentQ) / total) * 100);
+
+  document.getElementById('quiz-result').style.display = 'none';
+  document.getElementById('quiz-progress-label').style.display = '';
+  document.getElementById('quiz-progress-label').textContent = `Question ${currentQ + 1} / ${total}`;
+  document.getElementById('quiz-progress-bar').style.width = pct + '%';
+  document.getElementById('quiz-question').textContent = data.q;
+
+  const optsEl = document.getElementById('quiz-options');
+  optsEl.innerHTML = '';
+  data.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.textContent = opt;
+    btn.style.cssText = 'padding:14px 20px; border-radius:12px; border:1.5px solid #e5ddd0; background:#faf8f4; color:#1e3a5f; font-size:15px; text-align:left; cursor:pointer; transition:all 0.2s; font-weight:500;';
+    btn.onmouseover = () => { if(selected !== i) btn.style.background = '#f0ebe0'; };
+    btn.onmouseout = () => { if(selected !== i) btn.style.background = '#faf8f4'; };
+    btn.onclick = () => selectOption(i);
+    btn.id = 'opt-' + i;
+    optsEl.appendChild(btn);
+  });
+
+  const nextBtn = document.getElementById('quiz-next-btn');
+  nextBtn.disabled = true;
+  nextBtn.style.background = '#9ca3af';
+  nextBtn.style.cursor = 'not-allowed';
+  nextBtn.textContent = currentQ === total - 1 ? '結果を見る' : '次へ';
+
+  document.getElementById('quiz-back-btn').style.display = currentQ > 0 ? 'block' : 'none';
+}
+
+function selectOption(i) {
+  selected = i;
+  quizData[currentQ].opts.forEach((_, idx) => {
+    const btn = document.getElementById('opt-' + idx);
+    if(idx === i) {
+      btn.style.background = '#1e3a5f';
+      btn.style.color = '#fff';
+      btn.style.borderColor = '#1e3a5f';
+    } else {
+      btn.style.background = '#faf8f4';
+      btn.style.color = '#1e3a5f';
+      btn.style.borderColor = '#e5ddd0';
+    }
+  });
+  const nextBtn = document.getElementById('quiz-next-btn');
+  nextBtn.disabled = false;
+  nextBtn.style.background = 'linear-gradient(135deg,#1e3a5f,#2d5a8e)';
+  nextBtn.style.cursor = 'pointer';
+}
+
+function quizNext() {
+  if(selected === null) return;
+  answers[currentQ] = selected;
+  if(currentQ < quizData.length - 1) {
+    currentQ++;
+    renderQuestion();
+  } else {
+    showResult();
+  }
+}
+
+function quizBack() {
+  if(currentQ > 0) { currentQ--; renderQuestion(); }
+}
+
+function showResult() {
+  const total = answers.reduce((a, b) => a + b, 0);
+  const max = (quizData.length) * 3;
+  const ratio = total / max;
+  let idx = ratio < 0.25 ? 0 : ratio < 0.5 ? 1 : ratio < 0.75 ? 2 : 3;
+
+  document.getElementById('quiz-progress-label').style.display = 'none';
+  document.getElementById('quiz-progress-bar').parentElement.style.display = 'none';
+  document.getElementById('quiz-question').textContent = '';
+  document.getElementById('quiz-options').innerHTML = '';
+  document.getElementById('quiz-back-btn').style.display = 'none';
+  document.getElementById('quiz-next-btn').style.display = 'none';
+
+  document.getElementById('result-type').textContent = results[idx].type;
+  document.getElementById('result-desc').textContent = results[idx].desc;
+  document.getElementById('quiz-result').style.display = 'block';
+}
 </script>
 
 </body>
